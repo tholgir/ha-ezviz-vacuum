@@ -7,6 +7,7 @@ exécutés dans un thread par le coordinateur.
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any
 
 from pyezvizapi import EzvizClient
@@ -14,6 +15,7 @@ from pyezvizapi import EzvizClient
 from .const import (
     ACTION_CLEAN,
     ACTION_RECHARGE,
+    ACTION_SWITCH_MAP,
     CONSUMABLES,
     DEVICE_CATEGORY,
     DOMAIN_CLEAN_TASK,
@@ -150,3 +152,20 @@ class EzvizVacuumApi:
             ACTION_RECHARGE,
             {"action": action, "source": SOURCE_MOBILE},
         )
+
+    def switch_map(self, serial: str, map_id: int) -> None:
+        """Demande au robot de basculer sur la carte identifiée par `map_id`."""
+        self._action(serial, DOMAIN_MAP, ACTION_SWITCH_MAP, int(map_id))
+
+    def clean_on_map(self, serial: str, map_id: int, pause: float = 3) -> None:
+        """Bascule sur la carte `map_id` puis lance le nettoyage.
+
+        Le robot accuse réception de `SwitchMap`, mais le cloud ne publie la
+        nouvelle carte active qu'une fois le robot en route : à la base,
+        `MapBasicProperty` et `StdCleanCfg` restent figés (mesuré). Attendre
+        leur confirmation bloquait donc tout départ. On laisse au robot le
+        temps d'appliquer la bascule, puis on lance.
+        """
+        self.switch_map(serial, map_id)
+        time.sleep(pause)
+        self.clean(serial, "start")

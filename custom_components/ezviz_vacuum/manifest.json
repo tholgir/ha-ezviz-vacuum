@@ -2,15 +2,18 @@
   "domain": "ezviz_vacuum",
   "name": "EZVIZ Vacuum",
   "codeowners": [
-    "@mickaelveber38-netizen"
+    "@LeVieuxSinge38"
   ],
   "config_flow": true,
-  "documentation": "https://github.com/mickaelveber38-netizen/ha-ezviz-vacuum",
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/LeVieuxSinge38/ha-ezviz-vacuum",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/mickaelveber38-netizen/ha-ezviz-vacuum/issues",
+  "issue_tracker": "https://github.com/LeVieuxSinge38/ha-ezviz-vacuum/issues",
   "requirements": [
     "pyezvizapi>=1.0.5"
   ],
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

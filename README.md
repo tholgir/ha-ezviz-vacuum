@@ -32,8 +32,9 @@ Puis installer, redémarrer Home Assistant, et ajouter l'intégration
 **À la main** : copier `custom_components/ezviz_vacuum/` dans le dossier
 `custom_components/` de ta configuration, puis redémarrer.
 
-**La carte** : copier `cards/ezviz-vacuum-card.js` dans `www/`, puis
-l'ajouter en ressource Lovelace (`/local/ezviz-vacuum-card.js`, type module).
+**La carte** : l'intégration la sert elle-même, et HACS la met à jour avec
+elle. Il suffit de l'ajouter une fois en ressource Lovelace :
+`/ezviz_vacuum/ezviz-vacuum-card.js`, type module.
 Un seul fichier suffit — les photos du robot y sont embarquées, il n'y a
 rien à déposer dans le dossier média ni à configurer.
 
@@ -51,6 +52,22 @@ l'usure des cinq consommables (serpillère, filtre HEPA, brosses, capteurs).
 
 La puissance d'aspiration est exposée en **lecture seule** (capteur
 « Aspiration »), et les cartes et pièces du robot en attributs de l'entité.
+
+**Lancer sur une carte précise.** Un robot à plusieurs cartes doit deviner
+sur laquelle il se trouve ; quand il se trompe, il en dessine une nouvelle,
+sans les zones interdites. La carte Lovelace affiche donc, à l'arrêt, une
+pastille par carte nommée : un appui bascule le robot sur cette carte
+(`SwitchMap`), lui laisse trois secondes, puis lance le nettoyage. Vérifié
+sur l'appareil : lancé du salon, il garde la carte du salon et respecte ses
+zones interdites. Même chose en service :
+
+```yaml
+action: vacuum.send_command
+target: {entity_id: vacuum.re5_plus}
+data: {command: clean_map, params: {map: "Salon salle à manger"}}
+```
+
+`map` accepte le nom ou l'identifiant ; `switch_map` bascule sans lancer.
 
 ### Les états de la carte
 
@@ -246,6 +263,10 @@ intercepter son trafic pour la voir.
   répond. Le robot n'expose pas d'API sur le réseau local.
 - **Pas de réglage d'aspiration, d'eau ni de passages, pas de nettoyage par
   pièce** — voir la section précédente.
+- **Le cloud ne dit pas quelle carte est active.** Après `SwitchMap`, le robot
+  accuse réception et change bien de carte, mais `MapBasicProperty.inUse` et
+  `StdCleanCfg.mapID` restent figés — jusqu'à annoncer la cuisine pendant un
+  nettoyage du salon. Ne jamais attendre leur confirmation.
 - **La carte active change toute seule.** Le robot bascule entre ses cartes au
   fil de ses trajets ; un code qui suppose une carte fixe se trompera.
 - **Les pièces s'appellent « Pièce N ».** `RoomBasicProperty`, seule
@@ -323,7 +344,7 @@ Plus de 500 noms essayés pour ces six-là, tous dans `tools/`.
 | `SweeperMapMgr` | `SetCleanCfg` | 20 | `mapID`, `cleanConfigType` |
 | `SweeperMapMgr` | `SetRoomName` | 11 | `mapID`, `roomID`, `roomName` |
 | `SweeperMapMgr` | `SetRoomCustomCleanCfg` | 24 | réglages par pièce — **refuse** |
-| `SweeperMapMgr` | `SwitchMap` | 26 | l'identifiant de carte, en entier nu |
+| `SweeperMapMgr` | `SwitchMap` | 26 | l'identifiant de carte, en entier nu — **fonctionne** |
 
 Les `sid` manquants (1, 2, 4, 5, 7-10, 12-19, 21-23, 25) sont autant d'actions
 qui existent et dont on n'a pas trouvé le nom.
@@ -363,7 +384,7 @@ L'appel suivant fonctionne et renvoie la valeur en direct :
 
 ```python
 client.get_device_feature_value(
-    "BD1522206", "SweepingRobot", "PowerMgr", "SurplusPower", local_index="0"
+    "<NUMERO_DE_SERIE>", "SweepingRobot", "PowerMgr", "SurplusPower", local_index="0"
 )
 # -> {"meta": {"code": 200}, "data": 77}
 ```
@@ -416,7 +437,7 @@ Les commandes passent par la route **`action`**, jamais par `feature` :
 
 ```python
 client.set_iot_action(
-    "BD1522206", "SweepingRobot", "0",
+    "<NUMERO_DE_SERIE>", "SweepingRobot", "0",
     "SweeperCleanTask", "CleanCtrl",
     {"action": "start", "source": "mobile"},
 )
@@ -439,7 +460,7 @@ seul `action` est requis.
 
 ```python
 client.set_iot_action(
-    "BD1522206", "SweepingRobot", "0",
+    "<NUMERO_DE_SERIE>", "SweepingRobot", "0",
     "SweeperTaskMgr", "RechargeCtrl",
     {"action": "start", "source": "mobile"},
 )
@@ -633,7 +654,7 @@ qu'on veut sans jamais rien déclencher.
 messages d'erreur — la route à paramètres recrache son objet interne :
 
 ```
-FeatureGetParam(devSerial=BD1522206, protocol=0, channelNo=0,
+FeatureGetParam(devSerial=<NUMERO_DE_SERIE>, protocol=0, channelNo=0,
                 itemKey=…, productId=CS-RE5P-TWT,
                 firmVersion=V0.01.92 build 240428, vFeatureItem=null)
 ```
@@ -666,6 +687,10 @@ python3 tools/ezviz_dump.py
 > Le fichier `ezviz_dump.json` contient les numéros de série et codes de
 > vérification de tous les appareils du compte. Il est ignoré par Git —
 > ne le commite jamais.
+
+Les autres scripts ont besoin du numéro de série du robot : en argument
+(`[SERIAL]`) ou dans la variable d'environnement `EZVIZ_SERIAL`
+(`export EZVIZ_SERIAL=XXXXXXXXX`). Aucun numéro n'est écrit dans le code.
 
 ### `tools/ezviz_probe.py`
 
